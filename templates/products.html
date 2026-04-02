@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Flask Product List</title>
+</head>
+<body>
+    <h2>Product Inventory</h2>
+    <table>
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Price</th>
+        </tr>
+        {% for item in products_list %}
+        <tr>
+            <td>{{ item.id }}</td>
+            <td>{{ item.name }}</td>
+            <td>{{ item.price }} USD</td>
+        </tr>
+        {% endfor %}
+    </table>
+    <p><a href="/api/products">View JSON API</a></p>
+</body>
+</html>
