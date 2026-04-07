@@ -1,4 +1,6 @@
 from flask import Flask, render_template, jsonify, request, redirect
+from services.product_service import *
+from validators.product_validator import *
 
 app = Flask(__name__)
 
@@ -10,68 +12,76 @@ products = [
     {"id": 5, "name": "Phone Case", "price": 20, "category": "Accessories"}
 ]
 
+
 @app.route('/')
 @app.route('/products')
 def home():
-    min_p = request.args.get('min_price', type=float)
-    max_p = request.args.get('max_price', type=float)
+    errors = validate_filters(request.args)
 
-    filtered = products
+    if errors:
+        return {"errors": errors}, 400
 
-    if min_p is not None:
-        filtered = [p for p in filtered if p['price'] >= min_p]
+    filters = {
+        "min_price": request.args.get('min_price', type=float),
+        "max_price": request.args.get('max_price', type=float),
+        "search": request.args.get('search'),
+        "limit": request.args.get('limit', type=int)
+    }
 
-    if max_p is not None:
-        filtered = [p for p in filtered if p['price'] <= max_p]
+    filtered = get_all_products(products, filters)
 
     return render_template('products.html', products_list=filtered)
+
 
 @app.route('/api/products')
 @app.route('/api/products/<string:search_term>')
 def api_products(search_term=None):
-    min_p = request.args.get('min_price', type=float)
-    max_p = request.args.get('max_price', type=float)
-    limit = request.args.get('limit', type=int)
-
-    results = products
+    args = request.args.to_dict()
 
     if search_term:
-        results = [p for p in results if search_term.lower() in p['name'].lower()]
+        args['search'] = search_term
 
-    if min_p is not None:
-        results = [p for p in results if p['price'] >= min_p]
+    errors = validate_filters(args)
+    if errors:
+        return jsonify({"errors": errors}), 400
 
-    if max_p is not None:
-        results = [p for p in results if p['price'] <= max_p]
+    filters = {
+        "min_price": request.args.get('min_price', type=float),
+        "max_price": request.args.get('max_price', type=float),
+        "search": args.get('search'),
+        "limit": request.args.get('limit', type=int)
+    }
 
-    if limit:
-        results = results[:limit]
+    results = get_all_products(products, filters)
 
     return jsonify(results)
 
+
 @app.route('/api/products/id/<int:product_id>')
 def get_product(product_id):
-    product = next((p for p in products if p['id'] == product_id), None)
+    product = get_product_by_id(products, product_id)
 
     if product:
         return jsonify(product)
 
     return jsonify({"error": "Product not found"}), 404
 
-@app.route('/add-product', methods=['GET', 'POST'])
-def add_product():
-    if request.method == 'POST':
-        new_item = {
-            "id": len(products) + 1,
-            "name": request.form.get('name'),
-            "price": float(request.form.get('price')),
-            "category": request.form.get('category')
-        }
 
-        products.append(new_item)
+@app.route('/add-product', methods=['GET', 'POST'])
+def add_product_view():
+    if request.method == 'POST':
+        data = request.form.to_dict()
+
+        errors = validate_product(data)
+        if errors:
+            return {"errors": errors}, 400
+
+        add_product(data, products)
+
         return redirect('/')
 
     return render_template('add_product.html')
+
 
 if __name__ == '__main__':
     app.run(debug=True)
