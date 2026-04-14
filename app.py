@@ -4,6 +4,13 @@ from validators.product_validator import *
 
 app = Flask(__name__)
 
+def make_response(success=True, data=None, message=""):
+    return jsonify({
+        "success": success,
+        "data": data,
+        "message": message
+    })
+
 products = [
     {"id": 1, "name": "Laptop", "price": 1200, "category": "Electronics"},
     {"id": 2, "name": "Smartphone", "price": 800, "category": "Electronics"},
@@ -43,7 +50,7 @@ def api_products(search_term=None):
 
     errors = validate_filters(args)
     if errors:
-        return jsonify({"errors": errors}), 400
+        return make_response(False, None, errors), 400
 
     filters = {
         "min_price": request.args.get('min_price', type=float),
@@ -54,7 +61,7 @@ def api_products(search_term=None):
 
     results = get_all_products(products, filters)
 
-    return jsonify(results)
+    return make_response(True, results, "Products fetched successfully")
 
 
 @app.route('/api/products/id/<int:product_id>')
@@ -62,9 +69,46 @@ def get_product(product_id):
     product = get_product_by_id(products, product_id)
 
     if product:
-        return jsonify(product)
+        return make_response(True, product, "Product found")
 
-    return jsonify({"error": "Product not found"}), 404
+    return make_response(False, None, "Product not found"), 404
+
+
+@app.route('/api/products/<int:product_id>', methods=['PUT'])
+def update_product_put(product_id):
+    data = request.json
+
+    product = get_product_by_id(products, product_id)
+
+    if not product:
+        return make_response(False, None, "Product not found"), 404
+
+    errors = validate_product(data)
+    if errors:
+        return make_response(False, None, errors), 400
+
+    product['name'] = data.get('name')
+    product['price'] = data.get('price')
+
+    return make_response(True, product, "Product updated (PUT)")
+
+
+@app.route('/api/products/<int:product_id>', methods=['PATCH'])
+def update_product_patch(product_id):
+    data = request.json
+
+    product = get_product_by_id(products, product_id)
+
+    if not product:
+        return make_response(False, None, "Product not found"), 404
+
+    if 'name' in data:
+        product['name'] = data['name']
+
+    if 'price' in data:
+        product['price'] = data['price']
+
+    return make_response(True, product, "Product updated (PATCH)")
 
 
 @app.route('/add-product', methods=['GET', 'POST'])
