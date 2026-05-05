@@ -1,42 +1,49 @@
-def get_all_products(products, filters: dict):
-    results = products
+from models.product import Product, db
 
-    min_price = filters.get('min_price')
-    max_price = filters.get('max_price')
-    search = filters.get('search')
-    limit = filters.get('limit')
+def get_all_products(filters):
+    query = Product.query
 
-    if search:
-        results = [p for p in results if search.lower() in p['name'].lower()]
+    if filters.get("min_price"):
+        query = query.filter(Product.price >= filters["min_price"])
 
-    if min_price is not None:
-        results = [p for p in results if p['price'] >= min_price]
+    if filters.get("max_price"):
+        query = query.filter(Product.price <= filters["max_price"])
 
-    if max_price is not None:
-        results = [p for p in results if p['price'] <= max_price]
+    if filters.get("search"):
+        query = query.filter(Product.name.ilike(f"%{filters['search']}%"))
 
-    if limit:
-        results = results[:limit]
-
-    return results
+    return [p.to_dict() for p in query.all()]
 
 
-def get_product_by_id(products, product_id: int):
-    for p in products:
-        if p['id'] == product_id:
-            return p
-    return None
+def get_product_by_id(product_id):
+    product = Product.query.get(product_id)
+    return product.to_dict() if product else None
 
 
-def add_product(new_data: dict, existing_data: list):
-    new_id = len(existing_data) + 1
+def create_product(data):
+    product = Product(**data)
+    db.session.add(product)
+    db.session.commit()
+    return product.to_dict()
 
-    new_product = {
-        "id": new_id,
-        "name": new_data.get('name'),
-        "price": float(new_data.get('price')),
-        "category": new_data.get('category')
-    }
 
-    existing_data.append(new_product)
-    return new_product
+def update_product(product_id, data):
+    product = Product.query.get(product_id)
+    if not product:
+        return None
+
+    for key, value in data.items():
+        setattr(product, key, value)
+
+    db.session.commit()
+    return product.to_dict()
+
+
+def delete_product(product_id):
+    product = Product.query.get(product_id)
+    if not product:
+        return False
+
+    db.session.delete(product)
+    db.session.commit()
+    return True
